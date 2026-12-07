@@ -1212,6 +1212,22 @@
 				);
 			}
 
+			function fitQuestionCount(generated, bank, count) {
+				const total = Math.max(1, Math.min(15, Number(count) || 1));
+				const result = (Array.isArray(generated) ? generated : [])
+					.filter(q => Array.isArray(q) && q.length >= 3 && q[0] && Array.isArray(q[1]) && q[1].length === 4 && Number.isInteger(q[2]) && q[2] >= 0 && q[2] < 4)
+					.slice(0, total)
+					.map(q => [String(q[0]), q[1].map(String), q[2], q[3] ? String(q[3]) : '']);
+				const pool = (Array.isArray(bank) ? bank : [])
+					.filter(q => Array.isArray(q) && q.length >= 3 && q[0] && Array.isArray(q[1]) && q[1].length === 4 && Number.isInteger(q[2]) && q[2] >= 0 && q[2] < 4);
+				let repeat = 0;
+				while (result.length < total && pool.length) {
+					const q = pool[repeat % pool.length];
+					result.push([String(q[0]) + ' — qo‘shimcha mashq ' + (repeat + 1), q[1].map(String), q[2], q[3] ? String(q[3]) : '']);
+					repeat++;
+				}
+				return result.slice(0, total);
+			}
 			async function gen() {
 				const fo = SUBJ.map((s, i) => `<option value="${i}">${s[1]}</option>`).join(''),
 					cl = Array.from({ length: 11 }, (_, i) => `<option>${i + 1}-sinf</option>`).join('') + '<option>Talaba (OTM)</option>';
@@ -1236,8 +1252,9 @@
 						return;
 					}
 					if (!sample) {
-						msg.textContent = 'AI bu ko‘rinishda mavjud emas. Shu fandan tayyor savollar ishlatiladi.';
-						setTimeout(() => quiz(f[4], f[1] + ' · ' + t, () => {}), 900);
+						const qs = fitQuestionCount([], f[4], n);
+						msg.textContent = 'AI ulanmagan. ' + n + ' ta savol tayyor savollar bankidan tuzildi.';
+						window.setTimeout(() => quiz(qs, f[1] + ' · ' + t, () => {}), 650);
 						return;
 					}
 					const b = document.getElementById('go');
@@ -1247,7 +1264,7 @@
 						const r = await sample.json(
 							`Sen o‘qituvchi yordamchisisan. O‘zbek tilida (lotin yozuvida) "${f[1]}" fanidan, ${c} uchun, "${t}" mavzusida aynan ${n} ta ko‘p tanlovli test savoli tuz. Har savolda 4 ta variant bo‘lsin, bittasi to‘g‘ri. Faqat JSON massiv qaytar, boshqa matn yo‘q: [{"q":"savol","options":["A","B","C","D"],"answer":0,"explanation":"qisqa izoh"}]. "answer" — to‘g‘ri variantning 0 dan boshlangan indeksi. Faktlar aniq bo‘lsin.`,
 						);
-						const qs = (Array.isArray(r) ? r : [])
+						const generated = (Array.isArray(r) ? r : [])
 							.filter(
 								x =>
 									x &&
@@ -1259,16 +1276,19 @@
 									x.answer < 4,
 							)
 							.map(x => [x.q, x.options, x.answer, x.explanation || '']);
-						if (!qs.length) throw new Error('bo‘sh');
+						const qs = fitQuestionCount(generated, f[4], n);
+						if (qs.length !== n) throw new Error('Question count mismatch.');
 						S.ai++;
 						save();
 						quiz(qs, `${f[1]} · ${t}`, () => {});
 					} catch (e) {
 						b.disabled = false;
+						const qs = fitQuestionCount([], f[4], n);
 						msg.textContent =
 							e && e.code === 'not_granted'
-								? 'AI ruxsati berilmadi. Ruxsat berib, qayta urinib ko‘ring.'
-								: 'Test yaratilmadi. Mavzuni aniqroq yozib, qayta urinib ko‘ring.';
+								? 'AI ruxsati berilmadi. Tayyor savollar bankidan ' + n + ' ta savol tuzildi.'
+								: 'AI savol yarata olmadi. Tayyor savollar bankidan ' + n + ' ta savol tuzildi.';
+						window.setTimeout(() => quiz(qs, f[1] + ' · ' + t, () => {}), 650);
 					}
 				};
 			}
